@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HD Penny Finder · Daly City</title>
+  <style>
+    :root {
+      --hd-orange: #f96302;
+      --hd-dark:   #1a1a1a;
+      --hd-gray:   #f4f4f4;
+      --penny:     #4caf50;
+      --penny-bg:  #e8f5e9;
+      --warn:      #ff9800;
+      --warn-bg:   #fff3e0;
+      --red:       #e53935;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: system-ui, sans-serif; background: var(--hd-gray); color: #222; }
+
+    /* ── Header ── */
+    header {
+      background: var(--hd-orange);
+      color: #fff;
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    header svg { width: 36px; height: 36px; flex-shrink: 0; }
+    header h1 { font-size: 1.25rem; font-weight: 700; }
+    header p  { font-size: .8rem; opacity: .85; margin-top: 2px; }
+
+    /* ── Control panel ── */
+    .controls {
+      background: #fff;
+      border-bottom: 2px solid #e0e0e0;
+      padding: 20px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 18px;
+      align-items: flex-end;
+    }
+    .field { display: flex; flex-direction: column; gap: 5px; }
+    label  { font-size: .75rem; font-weight: 600; text-transform: uppercase; color: #666; }
+    .store-checks { display: flex; gap: 14px; flex-wrap: wrap; }
+    .store-checks label { display: flex; align-items: center; gap: 6px; font-size: .9rem; font-weight: 400; text-transform: none; color: #222; cursor: pointer; }
+    input[type="text"] {
+      border: 1px solid #ccc; border-radius: 6px;
+      padding: 8px 12px; font-size: .9rem; width: 340px;
+    }
+    input[type="text"]:focus { outline: 2px solid var(--hd-orange); }
+    .toggle { display: flex; align-items: center; gap: 8px; font-size: .9rem; cursor: pointer; }
+
+    button#scanBtn {
+      background: var(--hd-orange); color: #fff;
+      border: none; border-radius: 6px;
+      padding: 10px 28px; font-size: 1rem; font-weight: 700;
+      cursor: pointer; transition: background .15s;
+    }
+    button#scanBtn:hover  { background: #d4500a; }
+    button#scanBtn:disabled { background: #ccc; cursor: not-allowed; }
+
+    /* ── Progress ── */
+    #progressBar {
+      height: 4px;
+      background: var(--hd-orange);
+      width: 0%;
+      transition: width .3s;
+    }
+
+    /* ── Status strip ── */
+    #statusStrip {
+      padding: 8px 24px;
+      font-size: .85rem;
+      color: #555;
+      min-height: 30px;
+    }
+
+    /* ── Main content ── */
+    main { padding: 20px 24px; }
+
+    /* ── Summary badges ── */
+    .summary { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 20px; }
+    .badge {
+      padding: 8px 16px; border-radius: 20px;
+      font-weight: 700; font-size: .85rem;
+    }
+    .badge-penny  { background: var(--penny-bg); color: var(--penny); }
+    .badge-clear  { background: var(--warn-bg);  color: var(--warn);  }
+    .badge-none   { background: #eee; color: #777; }
+
+    /* ── Tables ── */
+    .store-section { margin-bottom: 32px; }
+    .store-header {
+      display: flex; align-items: baseline; gap: 10px;
+      margin-bottom: 10px;
+    }
+    .store-header h2 { font-size: 1.1rem; }
+    .store-header span { font-size: .85rem; color: #777; }
+    .store-header .store-badge {
+      background: var(--hd-orange); color: #fff;
+      border-radius: 4px; padding: 2px 8px;
+      font-size: .75rem; font-weight: 700;
+    }
+
+    table {
+      width: 100%; border-collapse: collapse;
+      background: #fff; border-radius: 8px;
+      overflow: hidden; box-shadow: 0 1px 4px rgba(0,0,0,.08);
+      font-size: .875rem;
+    }
+    thead th {
+      background: var(--hd-dark); color: #fff;
+      text-align: left; padding: 10px 14px;
+      font-size: .75rem; text-transform: uppercase; letter-spacing: .04em;
+      white-space: nowrap;
+    }
+    tbody tr:hover { background: #fafafa; }
+    tbody td { padding: 10px 14px; border-bottom: 1px solid #f0f0f0; vertical-align: middle; }
+    tbody tr:last-child td { border-bottom: none; }
+
+    /* Price cell */
+    .price-penny {
+      background: var(--penny); color: #fff;
+      border-radius: 4px; padding: 3px 8px;
+      font-weight: 700; white-space: nowrap; display: inline-block;
+    }
+    .price-clear {
+      background: var(--warn); color: #fff;
+      border-radius: 4px; padding: 3px 8px;
+      font-weight: 700; display: inline-block;
+    }
+    .was { font-size: .75rem; color: #999; margin-left: 6px; white-space: nowrap; }
+
+    /* Location cell */
+    .location { font-weight: 700; color: #7b1fa2; white-space: nowrap; }
+    .location span { font-weight: 400; color: #555; margin-left: 4px; }
+
+    /* Item name */
+    .item-name a { color: #1565c0; text-decoration: none; }
+    .item-name a:hover { text-decoration: underline; }
+    .item-model { font-size: .75rem; color: #999; margin-top: 2px; }
+    .item-brand { font-weight: 700; margin-right: 4px; }
+
+    /* Qty pill */
+    .qty { display: inline-block; background: #e8f5e9; color: #2e7d32;
+           border-radius: 10px; padding: 2px 8px; font-weight: 700; font-size: .8rem; }
+    .qty-low { background: #fff3e0; color: #e65100; }
+
+    /* Empty state */
+    .empty {
+      text-align: center; padding: 48px 24px;
+      color: #888; background: #fff;
+      border-radius: 8px; margin-bottom: 12px;
+    }
+    .empty svg { display: block; margin: 0 auto 12px; opacity: .3; }
+
+    /* Tip bar */
+    .tip {
+      background: #fff8e1; border-left: 4px solid var(--warn);
+      padding: 10px 16px; border-radius: 0 6px 6px 0;
+      font-size: .82rem; color: #5d4037; margin-top: 16px;
+    }
+
+    @media (max-width: 640px) {
+      input[type="text"] { width: 100%; }
+      .controls { flex-direction: column; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <!-- Home Depot orange "HD" icon -->
+  <svg viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <rect width="36" height="36" rx="4" fill="#fff"/>
+    <text x="18" y="26" font-family="Arial Black,sans-serif" font-size="18"
+          font-weight="900" text-anchor="middle" fill="#f96302">HD</text>
+  </svg>
+  <div>
+    <h1>Penny Item Finder</h1>
+    <p>Home Depot · Daly City, CA &nbsp;·&nbsp; Stores #1092 &amp; #6568</p>
+  </div>
+</header>
+
+<!-- Controls -->
+<div class="controls">
+  <div class="field">
+    <label>Stores</label>
+    <div class="store-checks">
+      {% for sid, info in stores.items() %}
+      <label>
+        <input type="checkbox" name="store" value="{{ sid }}" checked />
+        #{{ sid }} — {{ info.name.replace('The Home Depot - ','') }}
+        <small style="color:#888">({{ info.address.split(',')[0] }})</small>
+      </label>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="field">
+    <label>Item IDs <small style="font-weight:400;text-transform:none">(space-separated 9-digit SKUs; leave blank to check all sources)</small></label>
+    <input type="text" id="itemIds" placeholder="e.g. 314616990 203811917 100651983" />
+  </div>
+
+  <div class="field">
+    <label>Options</label>
+    <label class="toggle">
+      <input type="checkbox" id="includeAll" />
+      Also show clearance items under $5 (not just $0.01)
+    </label>
+  </div>
+
+  <button id="scanBtn" onclick="startScan()">Scan Now</button>
+</div>
+
+<div id="progressBar"></div>
+<div id="statusStrip">Ready. Press <strong>Scan Now</strong> to begin.</div>
+
+<main>
+  <div class="summary" id="summary"></div>
+  <div id="results"></div>
+</main>
+
+<script>
+let pollTimer = null;
+
+function startScan() {
+  const stores = [...document.querySelectorAll('input[name="store"]:checked')]
+                   .map(el => el.value);
+  if (!stores.length) { alert('Select at least one store.'); return; }
+
+  const itemIds = document.getElementById('itemIds').value;
+  const includeAll = document.getElementById('includeAll').checked;
+
+  document.getElementById('scanBtn').disabled = true;
+  document.getElementById('results').innerHTML = '';
+  document.getElementById('summary').innerHTML = '';
+  document.getElementById('statusStrip').textContent = 'Starting scan…';
+  document.getElementById('progressBar').style.width = '0%';
+
+  fetch('/api/scan', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ stores, item_ids: itemIds, include_all: includeAll })
+  })
+  .then(r => r.json())
+  .then(d => {
+    if (d.error) { alert(d.error); document.getElementById('scanBtn').disabled = false; return; }
+    pollTimer = setInterval(poll, 800);
+  });
+}
+
+function poll() {
+  fetch('/api/status')
+    .then(r => r.json())
+    .then(data => {
+      const pct = data.total ? Math.round(data.progress / data.total * 100) : 0;
+      document.getElementById('progressBar').style.width = pct + '%';
+      document.getElementById('statusStrip').textContent =
+        data.status === 'running'
+          ? `Checking items… ${data.progress} / ${data.total} (${pct}%)`
+          : data.status === 'done'
+          ? `Scan complete — ${data.results.length} match(es) found.`
+          : '';
+
+      renderResults(data.results);
+
+      if (data.status === 'done') {
+        clearInterval(pollTimer);
+        document.getElementById('scanBtn').disabled = false;
+        document.getElementById('progressBar').style.width = '100%';
+        setTimeout(() => document.getElementById('progressBar').style.width = '0%', 1500);
+      }
+    });
+}
+
+function renderResults(results) {
+  const penny  = results.filter(r => Math.abs(r.price - 0.01) < 0.001);
+  const others = results.filter(r => Math.abs(r.price - 0.01) >= 0.001);
+
+  // Summary badges
+  let badges = '';
+  if (penny.length)  badges += `<span class="badge badge-penny">$0.01 PENNY: ${penny.length}</span>`;
+  if (others.length) badges += `<span class="badge badge-clear">Low Clearance: ${others.length}</span>`;
+  if (!results.length) badges += `<span class="badge badge-none">No matches yet</span>`;
+  document.getElementById('summary').innerHTML = badges;
+
+  const sections = {};
+  for (const r of results) {
+    const key = r.store_id;
+    if (!sections[key]) sections[key] = { info: r, rows: [] };
+    sections[key].rows.push(r);
+  }
+
+  let html = '';
+  for (const [sid, sec] of Object.entries(sections)) {
+    html += `
+    <div class="store-section">
+      <div class="store-header">
+        <span class="store-badge">#${sid}</span>
+        <h2>${esc(sec.info.store_name)}</h2>
+        <span>${esc(sec.info.store_address)}</span>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>Item / Brand</th>
+            <th>Model #</th>
+            <th>Price</th>
+            <th>Aisle / Bay</th>
+            <th>Qty</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${sec.rows.map(rowHtml).join('')}
+        </tbody>
+      </table>
+    </div>`;
+  }
+
+  if (!html && results.length === 0) {
+    html = `
+    <div class="empty">
+      <svg width="48" height="48" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z" fill="#555"/></svg>
+      No penny items found at selected stores. Try enabling <em>Also show clearance under $5</em>.
+    </div>`;
+  }
+
+  document.getElementById('results').innerHTML = html + (results.length ? tipHtml() : '');
+}
+
+function rowHtml(r) {
+  const isPenny = Math.abs(r.price - 0.01) < 0.001;
+  const priceHtml = isPenny
+    ? `<span class="price-penny">$0.01 PENNY!</span>`
+    : `<span class="price-clear">$${r.price.toFixed(2)}</span>`;
+  const wasHtml = r.original_price > r.price
+    ? `<span class="was">was $${r.original_price.toFixed(2)} (${Math.round((1 - r.price/r.original_price)*100)}% off)</span>`
+    : '';
+
+  const locHtml = (r.aisle && r.aisle !== '—') || (r.bay && r.bay !== '—')
+    ? `<span class="location">Aisle ${esc(r.aisle)}<span>Bay ${esc(r.bay)}</span></span>`
+    : `<span style="color:#bbb">—</span>`;
+
+  const qtyClass = r.quantity && r.quantity <= 2 ? 'qty qty-low' : 'qty';
+  const qtyText = r.quantity || '?';
+
+  const nameHtml = `
+    <div class="item-name">
+      ${r.brand ? `<span class="item-brand">${esc(r.brand)}</span>` : ''}
+      <a href="${esc(r.product_url)}" target="_blank" rel="noopener">${esc(r.name)}</a>
+    </div>
+    ${r.model_number ? `<div class="item-model">${esc(r.model_number)} &nbsp;·&nbsp; #${esc(r.item_id)}</div>` : `<div class="item-model">#${esc(r.item_id)}</div>`}`;
+
+  return `<tr>
+    <td>${nameHtml}</td>
+    <td>${esc(r.model_number || '—')}</td>
+    <td>${priceHtml}${wasHtml}</td>
+    <td>${locHtml}</td>
+    <td><span class="${qtyClass}">${qtyText}</span></td>
+  </tr>`;
+}
+
+function tipHtml() {
+  return `<div class="tip">
+    <strong>Tip:</strong> Penny items ring up at $0.01 at the register — they are <em>not</em> shown at that price online.
+    Bring the item to a cashier. Stock may have already been pulled. Always be polite with staff.
+    Qty in orange = only 1–2 left, hurry!
+  </div>`;
+}
+
+function esc(s) {
+  return String(s ?? '')
+    .replace(/&/g,'&amp;')
+    .replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;')
+    .replace(/"/g,'&quot;');
+}
+</script>
+
+</body>
+</html>
