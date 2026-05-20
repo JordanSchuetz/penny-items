@@ -250,32 +250,32 @@ def _print_table(results: list[FindResult], title: str) -> None:
         store_addr = store_results[0].store_address
 
         table = Table(
-            title=f"{title}\n[dim]{store_name}[/dim]\n[dim]{store_addr}[/dim]",
+            title=f"{title}\n[dim]{store_name}  ·  {store_addr}[/dim]",
             box=box.ROUNDED,
             show_lines=True,
             highlight=True,
+            expand=True,
         )
-        table.add_column("Item ID", style="cyan", no_wrap=True)
-        table.add_column("Brand / Name", max_width=36)
-        table.add_column("Model #", style="dim", no_wrap=True)
-        table.add_column("Price", no_wrap=True)
-        table.add_column("Location in Store", style="bold magenta", no_wrap=True)
-        table.add_column("Qty", justify="right")
-        table.add_column("URL", style="dim", max_width=38)
+        table.add_column("Item ID", style="cyan", no_wrap=True, min_width=9)
+        table.add_column("Brand / Name", ratio=3)
+        table.add_column("Model #", style="dim", no_wrap=True, min_width=10)
+        table.add_column("Price", no_wrap=True, min_width=28)
+        table.add_column("Aisle / Bay", style="bold magenta", no_wrap=True, min_width=18)
+        table.add_column("Qty", justify="right", min_width=3)
 
         for r in store_results:
-            display_name = r.name[:80]
-            if r.brand and r.brand.lower() not in display_name.lower():
-                display_name = f"[bold]{r.brand}[/bold] {display_name}"
+            name_line = r.name[:120]
+            if r.brand and r.brand.lower() not in name_line.lower():
+                name_line = f"[bold]{r.brand}[/bold]  {name_line}"
+            url_line = f"[dim link={r.product_url}]{r.product_url}[/dim link]"
 
             table.add_row(
                 r.item_id,
-                display_name,
+                f"{name_line}\n{url_line}",
                 r.model_number or "—",
                 _price_cell(r.price, r.original_price),
                 _location_cell(r.aisle, r.bay),
                 str(r.quantity) if r.quantity else "?",
-                r.product_url,
             )
 
         console.print(table)
